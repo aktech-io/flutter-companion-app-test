@@ -42,7 +42,6 @@ class _MembersScreenState extends State<MembersScreen> {
   }
 
   int get _activeCount => _members.where((m) => m.status == 'ACTIVE').length;
-  int get _pendingCount => _members.where((m) => m.status == 'PENDING').length;
 
   @override
   Widget build(BuildContext context) {
