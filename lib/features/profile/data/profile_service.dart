@@ -135,4 +135,12 @@ class ProfileService {
           UserStatsResponse.fromJson(data as Map<String, dynamic>),
     );
   }
+
+  Future<void> deleteAccount() async {
+    await _client.request(
+      ApiEndpoints.profileUpdate,
+      method: 'DELETE',
+      fromJson: (_) => null,
+    );
+  }
 }

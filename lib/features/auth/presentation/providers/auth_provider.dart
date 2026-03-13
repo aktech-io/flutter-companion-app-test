@@ -89,6 +89,40 @@ class AuthNotifier extends StateNotifier<AuthState> {
   void setUser(UserResponse user) {
     state = AuthState(user: user);
   }
+
+  Future<void> register({
+    required String fullName,
+    required String email,
+    required String phone,
+    required String eaEmployeeId,
+    required String password,
+  }) async {
+    state = state.copyWith(isLoading: true, clearError: true);
+    try {
+      await _authService.register(
+        fullName: fullName,
+        email: email,
+        phone: phone,
+        eaEmployeeId: eaEmployeeId,
+        password: password,
+      );
+      state = state.copyWith(isLoading: false);
+    } catch (e) {
+      state = state.copyWith(isLoading: false, error: e.toString());
+      rethrow;
+    }
+  }
+
+  Future<void> verifyPhone(String code) async {
+    state = state.copyWith(isLoading: true, clearError: true);
+    try {
+      await _authService.verifyPhone(code);
+      state = state.copyWith(isLoading: false);
+    } catch (e) {
+      state = state.copyWith(isLoading: false, error: e.toString());
+      rethrow;
+    }
+  }
 }
 
 final authServiceProvider = Provider((ref) => AuthService());

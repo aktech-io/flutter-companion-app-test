@@ -1,0 +1,655 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
+
+import '../../../../core/network/api_response.dart';
+import '../../../../core/theme/app_colors.dart';
+import '../../../credits/presentation/providers/credits_provider.dart';
+import '../../../pricing/data/pricing_service.dart';
+import '../../../pricing/domain/models/pricing_models.dart';
+import '../../data/bookings_service.dart';
+
+const _kNavy = Color(0xFF1B3A5C);
+const _kAmber = Color(0xFFE8A020);
+const _kGreen = Color(0xFF16A34A);
+
+enum _PaymentMethod { credits, telebirr }
+
+class BookingConfirmScreen extends ConsumerStatefulWidget {
+  const BookingConfirmScreen({super.key});
+
+  @override
+  ConsumerState<BookingConfirmScreen> createState() =>
+      _BookingConfirmScreenState();
+}
+
+class _BookingConfirmScreenState extends ConsumerState<BookingConfirmScreen> {
+  bool _agreedToTerms = false;
+  bool _isSubmitting = false;
+  PriceResult? _price;
+  bool _priceLoading = true;
+  String? _priceError;
+  _PaymentMethod _paymentMethod = _PaymentMethod.telebirr;
+
+  // Booking params from GoRouter extra
+  late String _courtId;
+  late String _courtName;
+  late String _date;
+  late String _startTime;
+  late int _duration;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final extra = GoRouterState.of(context).extra as Map<String, dynamic>?;
+    if (extra != null) {
+      _courtId = extra['courtId'] as String? ?? '';
+      _courtName = extra['courtName'] as String? ?? 'Court';
+      _date = extra['date'] as String? ?? '';
+      _startTime = extra['startTime'] as String? ?? '';
+      _duration = extra['duration'] as int? ?? 1;
+      _fetchPrice();
+    }
+  }
+
+  Future<void> _fetchPrice() async {
+    setState(() {
+      _priceLoading = true;
+      _priceError = null;
+    });
+    try {
+      final result = await PricingService().calculatePrice(
+        courtId: _courtId,
+        date: _date,
+        startTime: _startTime,
+        durationHrs: _duration,
+      );
+      if (mounted) {
+        setState(() {
+          _price = result;
+          _priceLoading = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _priceError = e.toString();
+          _priceLoading = false;
+        });
+      }
+    }
+  }
+
+  String _formatDate(String dateStr) {
+    try {
+      final dt = DateTime.parse(dateStr);
+      return DateFormat('EEEE, d MMMM yyyy').format(dt);
+    } catch (_) {
+      return dateStr;
+    }
+  }
+
+  String _formatTimeRange(String start, int duration) {
+    try {
+      final parts = start.split(':');
+      final startHour = int.parse(parts[0]);
+      final endHour = startHour + duration;
+      String fmt(int h) {
+        final amPm = h >= 12 ? 'PM' : 'AM';
+        final hh = h > 12
+            ? h - 12
+            : h == 0
+                ? 12
+                : h;
+        return '$hh:00 $amPm';
+      }
+
+      return '${fmt(startHour)} – ${fmt(endHour)}';
+    } catch (_) {
+      return start;
+    }
+  }
+
+  Future<void> _confirmBooking() async {
+    if (_isSubmitting) return;
+    setState(() => _isSubmitting = true);
+    try {
+      final useCredits = _paymentMethod == _PaymentMethod.credits;
+      final result = await BookingsService().createBooking(
+        courtId: _courtId,
+        date: _date,
+        startTime: _startTime,
+        durationHours: _duration,
+        useCredits: useCredits,
+      );
+      if (mounted) {
+        if (useCredits) {
+          // Credit payment is instant — go directly to success
+          ref.invalidate(walletBalanceProvider);
+          context.go('/booking/success', extra: {
+            'bookingId': result.booking.id,
+            'bookingRef': result.booking.bookingRef,
+          });
+        } else {
+          context.go('/booking/processing', extra: {
+            'bookingId': result.booking.id,
+            'paymentRef': result.paymentRef ?? '',
+          });
+        }
+      }
+    } on ApiRequestException catch (e) {
+      if (mounted) {
+        setState(() => _isSubmitting = false);
+        final msg = e.code == 'INSUFFICIENT_CREDITS'
+            ? 'Not enough credits in your wallet'
+            : 'Booking failed: ${e.userMessage}';
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(msg),
+            backgroundColor: AppColors.destructive,
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isSubmitting = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Booking failed: $e'),
+            backgroundColor: AppColors.destructive,
+          ),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      appBar: AppBar(
+        backgroundColor: AppColors.card,
+        elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back, color: _kNavy),
+          onPressed: () => context.pop(),
+        ),
+        title: const Text(
+          'Confirm Booking',
+          style: TextStyle(
+            fontSize: 22,
+            fontWeight: FontWeight.w700,
+            color: _kNavy,
+          ),
+        ),
+      ),
+      body: _priceLoading
+          ? const Center(child: CircularProgressIndicator(color: _kAmber))
+          : _priceError != null
+              ? _buildError()
+              : _buildContent(),
+    );
+  }
+
+  Widget _buildError() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.error_outline,
+                size: 48, color: AppColors.destructive),
+            const SizedBox(height: 12),
+            Text(
+              'Could not load pricing',
+              style: TextStyle(
+                  fontSize: 16, fontWeight: FontWeight.w600, color: _kNavy),
+            ),
+            const SizedBox(height: 8),
+            Text(_priceError ?? '',
+                style: const TextStyle(
+                    fontSize: 12, color: AppColors.mutedForeground),
+                textAlign: TextAlign.center),
+            const SizedBox(height: 16),
+            ElevatedButton(
+              onPressed: _fetchPrice,
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: _kAmber, foregroundColor: Colors.white),
+              child: const Text('Retry'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildContent() {
+    final price = _price!;
+    final walletAsync = ref.watch(walletBalanceProvider);
+
+    return Column(
+      children: [
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // ── Summary Card ───────────────────────────
+                Container(
+                  width: double.infinity,
+                  decoration: BoxDecoration(
+                    color: AppColors.card,
+                    borderRadius: BorderRadius.circular(12),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.05),
+                        blurRadius: 8,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
+                    border: const Border(
+                      top: BorderSide(color: _kNavy, width: 4),
+                    ),
+                  ),
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Icon(Icons.flight, size: 18, color: _kAmber),
+                          const SizedBox(width: 8),
+                          Text(
+                            '$_courtName Court',
+                            style: const TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w700,
+                              color: _kNavy,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      _infoRow(Icons.calendar_today, _formatDate(_date)),
+                      const SizedBox(height: 6),
+                      _infoRow(Icons.access_time,
+                          _formatTimeRange(_startTime, _duration)),
+                      const SizedBox(height: 6),
+                      _infoRow(
+                          Icons.timelapse, '$_duration hour${_duration > 1 ? 's' : ''}'),
+                      const SizedBox(height: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: _kAmber.withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(
+                          price.isPeak ? 'Peak Rate' : 'Standard Rate',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: _kAmber,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                const SizedBox(height: 16),
+
+                // ── Price Breakdown ────────────────────────
+                Container(
+                  width: double.infinity,
+                  decoration: BoxDecoration(
+                    color: AppColors.card,
+                    borderRadius: BorderRadius.circular(12),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.05),
+                        blurRadius: 8,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    children: [
+                      _priceRow(
+                        'Court Fee ($_duration hr x ${price.ratePerHour} ETB)',
+                        '${price.subtotal} ETB',
+                      ),
+                      if (price.discountAmount != '0' &&
+                          price.discountAmount != '0.00')
+                        _priceRow(
+                          'Member Discount (${price.discountPercent}%)',
+                          '-${price.discountAmount} ETB',
+                          valueColor: _kGreen,
+                        ),
+                      const SizedBox(height: 8),
+                      const Divider(color: AppColors.border),
+                      const SizedBox(height: 8),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text(
+                            'Total',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                              color: _kNavy,
+                            ),
+                          ),
+                          Text(
+                            '${price.finalAmount} ETB',
+                            style: const TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w700,
+                              color: _kAmber,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+
+                const SizedBox(height: 16),
+
+                // ── Payment Method Picker ──────────────────
+                Container(
+                  width: double.infinity,
+                  decoration: BoxDecoration(
+                    color: AppColors.card,
+                    borderRadius: BorderRadius.circular(12),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.05),
+                        blurRadius: 8,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Payment Method',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: _kNavy,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+
+                      // Credits option
+                      _paymentOption(
+                        method: _PaymentMethod.credits,
+                        icon: Icons.account_balance_wallet,
+                        iconColor: _kAmber,
+                        title: 'Pay with Credits',
+                        subtitle: walletAsync.when(
+                          loading: () => 'Loading balance...',
+                          error: (_, __) => 'Could not load balance',
+                          data: (wallet) => 'Balance: ETB ${wallet.balance}',
+                        ),
+                        enabled: walletAsync.whenOrNull(
+                              data: (wallet) {
+                                final balance =
+                                    double.tryParse(wallet.balance) ?? 0;
+                                final needed =
+                                    double.tryParse(price.finalAmount) ?? 0;
+                                return balance >= needed;
+                              },
+                            ) ??
+                            false,
+                        disabledReason: 'Insufficient balance',
+                      ),
+                      const SizedBox(height: 8),
+
+                      // Telebirr option
+                      _paymentOption(
+                        method: _PaymentMethod.telebirr,
+                        icon: Icons.phone_android,
+                        iconColor: AppColors.telebirr,
+                        title: 'Pay with Telebirr / Chapa',
+                        subtitle: 'USSD push for authorization',
+                        enabled: true,
+                      ),
+                    ],
+                  ),
+                ),
+
+                const SizedBox(height: 20),
+
+                // ── Terms Checkbox ─────────────────────────
+                GestureDetector(
+                  onTap: () =>
+                      setState(() => _agreedToTerms = !_agreedToTerms),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        width: 22,
+                        height: 22,
+                        margin: const EdgeInsets.only(top: 2),
+                        decoration: BoxDecoration(
+                          color: _agreedToTerms ? _kNavy : Colors.transparent,
+                          borderRadius: BorderRadius.circular(4),
+                          border: Border.all(
+                            color: _agreedToTerms
+                                ? _kNavy
+                                : AppColors.border,
+                            width: 2,
+                          ),
+                        ),
+                        child: _agreedToTerms
+                            ? const Icon(Icons.check,
+                                size: 16, color: Colors.white)
+                            : null,
+                      ),
+                      const SizedBox(width: 12),
+                      const Expanded(
+                        child: Text(
+                          'I agree to ALPA Tennis booking terms and cancellation policy',
+                          style: TextStyle(
+                              fontSize: 12, color: AppColors.mutedForeground),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+
+        // ── Confirm Button ───────────────────────────
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+          child: Column(
+            children: [
+              SizedBox(
+                width: double.infinity,
+                height: 52,
+                child: ElevatedButton(
+                  onPressed: _agreedToTerms && !_isSubmitting
+                      ? _confirmBooking
+                      : null,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor:
+                        _agreedToTerms ? _kAmber : AppColors.muted,
+                    foregroundColor:
+                        _agreedToTerms ? Colors.white : AppColors.mutedForeground,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    elevation: _agreedToTerms ? 4 : 0,
+                  ),
+                  child: _isSubmitting
+                      ? const SizedBox(
+                          width: 24,
+                          height: 24,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.5,
+                            color: Colors.white,
+                          ),
+                        )
+                      : Text(
+                          'Confirm & Pay ${_price?.finalAmount ?? ''} ETB',
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.lock, size: 12, color: AppColors.mutedForeground),
+                  const SizedBox(width: 4),
+                  Text(
+                    _paymentMethod == _PaymentMethod.credits
+                        ? 'Instant confirmation with credits'
+                        : 'Secured by Telebirr / Chapa',
+                    style: const TextStyle(
+                        fontSize: 11, color: AppColors.mutedForeground),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _paymentOption({
+    required _PaymentMethod method,
+    required IconData icon,
+    required Color iconColor,
+    required String title,
+    required String subtitle,
+    required bool enabled,
+    String? disabledReason,
+  }) {
+    final selected = _paymentMethod == method;
+    final canSelect = enabled;
+
+    return GestureDetector(
+      onTap: canSelect ? () => setState(() => _paymentMethod = method) : null,
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: selected
+              ? _kNavy.withValues(alpha: 0.06)
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: selected
+                ? _kNavy
+                : AppColors.border,
+            width: selected ? 2 : 1,
+          ),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: iconColor.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(icon, size: 18, color: iconColor),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: canSelect ? _kNavy : AppColors.mutedForeground,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    !canSelect && disabledReason != null
+                        ? disabledReason
+                        : subtitle,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: !canSelect
+                          ? AppColors.destructive
+                          : AppColors.mutedForeground,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (selected)
+              const Icon(Icons.check_circle, size: 20, color: _kNavy)
+            else
+              Icon(
+                Icons.radio_button_unchecked,
+                size: 20,
+                color: canSelect ? AppColors.mutedForeground : AppColors.border,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _infoRow(IconData icon, String text) {
+    return Row(
+      children: [
+        Icon(icon, size: 14, color: AppColors.mutedForeground),
+        const SizedBox(width: 8),
+        Text(
+          text,
+          style: const TextStyle(fontSize: 14, color: AppColors.foreground),
+        ),
+      ],
+    );
+  }
+
+  Widget _priceRow(String label, String value, {Color? valueColor}) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Flexible(
+            child: Text(
+              label,
+              style:
+                  const TextStyle(fontSize: 14, color: AppColors.foreground),
+            ),
+          ),
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w500,
+              color: valueColor ?? AppColors.foreground,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

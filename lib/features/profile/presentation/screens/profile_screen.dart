@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:intl/intl.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/network/api_response.dart';
 import '../../../../core/widgets/loading_indicator.dart';
 import '../../../../core/widgets/error_view.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../credits/presentation/providers/credits_provider.dart';
 import '../../data/profile_service.dart';
 
 final profileServiceProvider = Provider((ref) => ProfileService());
@@ -15,6 +19,12 @@ final profileProvider =
   return service.getProfile();
 });
 
+final userStatsProvider =
+    FutureProvider.autoDispose<UserStatsResponse>((ref) async {
+  final service = ref.read(profileServiceProvider);
+  return service.getUserStats();
+});
+
 class ProfileScreen extends ConsumerStatefulWidget {
   const ProfileScreen({super.key});
 
@@ -23,9 +33,15 @@ class ProfileScreen extends ConsumerStatefulWidget {
 }
 
 class _ProfileScreenState extends ConsumerState<ProfileScreen> {
+  static const _navy = Color(0xFF1B3A5C);
+  static const _navyDark = Color(0xFF142D4A);
+  static const _amber = Color(0xFFE8A020);
+
   @override
   Widget build(BuildContext context) {
     final profileAsync = ref.watch(profileProvider);
+    final statsAsync = ref.watch(userStatsProvider);
+    final authState = ref.watch(authProvider);
 
     return profileAsync.when(
       loading: () => const LoadingIndicator(message: 'Loading profile...'),
@@ -33,142 +49,419 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         message: error.toString(),
         onRetry: () => ref.invalidate(profileProvider),
       ),
-      data: (profile) => _buildProfile(profile),
+      data: (profile) => _buildProfile(profile, statsAsync, authState),
     );
   }
 
-  Widget _buildProfile(ProfileResponse profile) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        children: [
-          // Avatar + Name
-          CircleAvatar(
-            radius: 40,
-            backgroundColor: AppColors.primary,
-            child: Text(
-              profile.fullName[0].toUpperCase(),
-              style: const TextStyle(
-                fontSize: 32,
-                fontWeight: FontWeight.w700,
-                color: AppColors.primaryForeground,
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          Text(
-            profile.fullName,
-            style: const TextStyle(
-              fontFamily: 'Sora',
-              fontSize: 20,
-              fontWeight: FontWeight.w700,
-              color: AppColors.foreground,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(
-              color: AppColors.secondary.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Text(
-              profile.role.replaceAll('_', ' '),
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: AppColors.secondary,
-              ),
-            ),
-          ),
-          const SizedBox(height: 24),
+  Widget _buildProfile(
+    ProfileResponse profile,
+    AsyncValue<UserStatsResponse> statsAsync,
+    AuthState authState,
+  ) {
+    final initials = profile.fullName
+        .split(' ')
+        .where((w) => w.isNotEmpty)
+        .take(2)
+        .map((w) => w[0].toUpperCase())
+        .join();
 
-          // Info Card
-          Card(
-            child: Column(
-              children: [
-                _infoTile(Icons.email_outlined, 'Email', profile.email,
-                    verified: profile.emailVerified),
-                const Divider(height: 1),
-                _infoTile(Icons.phone_outlined, 'Phone', profile.phone,
-                    verified: profile.phoneVerified),
-                const Divider(height: 1),
-                _infoTile(Icons.badge_outlined, 'Employee ID',
-                    profile.eaEmployeeId ?? 'N/A'),
-                if (profile.telebirrPhone != null) ...[
-                  const Divider(height: 1),
-                  _infoTile(
-                      Icons.account_balance_wallet_outlined,
-                      'Telebirr',
-                      profile.telebirrPhone!),
+    String memberSince = '';
+    try {
+      final dt = DateTime.parse(profile.createdAt);
+      memberSince = DateFormat('MMM yyyy').format(dt);
+    } catch (_) {
+      memberSince = 'N/A';
+    }
+
+    return Column(
+      children: [
+        // Navy gradient header
+        Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [_navy, _navyDark],
+            ),
+          ),
+          child: SafeArea(
+            bottom: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
+              child: Column(
+                children: [
+                  // Avatar
+                  Container(
+                    width: 80,
+                    height: 80,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: _amber.withValues(alpha: 0.2),
+                      border: Border.all(color: _amber, width: 3),
+                    ),
+                    child: Center(
+                      child: Text(
+                        initials,
+                        style: GoogleFonts.montserrat(
+                          fontSize: 24,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  // Name
+                  Text(
+                    'Capt. ${profile.fullName}',
+                    style: GoogleFonts.montserrat(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  // Badge
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.flight, size: 12, color: AppColors.mutedForeground),
+                      const SizedBox(width: 4),
+                      Text(
+                        'ALPA Full Member',
+                        style: GoogleFonts.dmSans(
+                          fontSize: 13,
+                          color: AppColors.mutedForeground,
+                        ),
+                      ),
+                    ],
+                  ),
                 ],
-                const Divider(height: 1),
-                _infoTile(Icons.security, '2FA',
-                    profile.totpEnabled ? 'Enabled' : 'Disabled'),
-              ],
+              ),
             ),
           ),
-          const SizedBox(height: 16),
+        ),
 
-          // Actions
-          Card(
+        // Stats row (overlapping header)
+        Transform.translate(
+          offset: const Offset(0, -16),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: statsAsync.when(
+              loading: () => _buildStatsRow(memberSince, null),
+              error: (_, __) => _buildStatsRow(memberSince, null),
+              data: (stats) => _buildStatsRow(memberSince, stats),
+            ),
+          ),
+        ),
+
+        // Menu sections
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                ListTile(
-                  leading: const Icon(Icons.edit_outlined,
-                      color: AppColors.secondary),
-                  title: const Text('Edit Profile'),
-                  trailing: const Icon(Icons.chevron_right,
-                      color: AppColors.mutedForeground),
-                  onTap: () => _showEditProfile(profile),
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: const Icon(Icons.lock_outline,
-                      color: AppColors.secondary),
-                  title: const Text('Change Password'),
-                  trailing: const Icon(Icons.chevron_right,
-                      color: AppColors.mutedForeground),
-                  onTap: () => _showChangePassword(),
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: const Icon(Icons.logout,
-                      color: AppColors.destructive),
-                  title: const Text('Logout',
-                      style: TextStyle(color: AppColors.destructive)),
-                  onTap: () =>
-                      ref.read(authProvider.notifier).logout(),
+                // Account section
+                _sectionHeader('Account'),
+                _menuCard([
+                  _menuTile(
+                    icon: Icons.person_outline,
+                    label: 'Edit Profile',
+                    iconColor: AppColors.secondary,
+                    onTap: () => _showEditProfile(profile),
+                  ),
+                  _menuTile(
+                    icon: Icons.lock_outline,
+                    label: 'Change Password',
+                    iconColor: AppColors.secondary,
+                    onTap: () => _showChangePassword(),
+                  ),
+                  _menuTile(
+                    icon: Icons.phone_android,
+                    label: 'Linked Telebirr',
+                    iconColor: AppColors.telebirr,
+                    subtitle: profile.telebirrPhone ?? 'Not linked',
+                  ),
+                ]),
+
+                const SizedBox(height: 16),
+
+                // Preferences section
+                _sectionHeader('Preferences'),
+                _menuCard([
+                  _menuTile(
+                    icon: Icons.notifications_outlined,
+                    label: 'Notification Settings',
+                    iconColor: AppColors.secondary,
+                    onTap: () => context.push('/account/notification-settings'),
+                  ),
+                  _menuTile(
+                    icon: Icons.language,
+                    label: 'Language',
+                    iconColor: AppColors.secondary,
+                    subtitle: 'English',
+                  ),
+                  _menuTile(
+                    icon: Icons.help_outline,
+                    label: 'Help & FAQ',
+                    iconColor: AppColors.secondary,
+                    onTap: () => context.push('/help'),
+                  ),
+                ]),
+
+                const SizedBox(height: 16),
+
+                // Payment section
+                _sectionHeader('Payment'),
+                _menuCard([
+                  _walletMenuItem(),
+                  _menuTile(
+                    icon: Icons.receipt_long_outlined,
+                    label: 'Payment History',
+                    iconColor: AppColors.secondary,
+                    onTap: () => context.push('/account/transactions'),
+                  ),
+                ]),
+
+                const SizedBox(height: 16),
+
+                // Danger zone
+                _menuCard([
+                  _menuTile(
+                    icon: Icons.delete_outline,
+                    label: 'Delete Account',
+                    iconColor: AppColors.destructive,
+                    textColor: AppColors.destructive,
+                    chevronColor: AppColors.destructive.withValues(alpha: 0.5),
+                    onTap: () => _showDeleteConfirmation(),
+                  ),
+                ]),
+
+                const SizedBox(height: 16),
+
+                // Sign Out button
+                SizedBox(
+                  width: double.infinity,
+                  height: 48,
+                  child: OutlinedButton.icon(
+                    onPressed: () async {
+                      await ref.read(authProvider.notifier).logout();
+                      if (mounted) context.go('/login');
+                    },
+                    icon: const Icon(Icons.logout, size: 16),
+                    label: Text(
+                      'Sign Out',
+                      style: GoogleFonts.montserrat(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.destructive,
+                      side: const BorderSide(color: AppColors.destructive),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                  ),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 24),
-        ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildStatsRow(String memberSince, UserStatsResponse? stats) {
+    return Row(
+      children: [
+        _statCard('Member Since', memberSince),
+        const SizedBox(width: 8),
+        _statCard('Total Bookings', stats != null ? '${stats.totalBookings}' : '--'),
+        const SizedBox(width: 8),
+        _statCard('Total Spent', stats != null ? '${stats.totalSpent} ETB' : '--'),
+      ],
+    );
+  }
+
+  Widget _statCard(String label, String value) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+        decoration: BoxDecoration(
+          color: AppColors.card,
+          borderRadius: BorderRadius.circular(12),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.06),
+              blurRadius: 8,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        child: Column(
+          children: [
+            Text(
+              value,
+              style: GoogleFonts.montserrat(
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                color: _navy,
+              ),
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            const SizedBox(height: 2),
+            Text(
+              label,
+              style: GoogleFonts.dmSans(
+                fontSize: 11,
+                color: AppColors.mutedForeground,
+              ),
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
       ),
     );
   }
 
-  Widget _infoTile(IconData icon, String label, String value,
-      {bool? verified}) {
-    return ListTile(
-      leading: Icon(icon, color: AppColors.mutedForeground, size: 20),
-      title: Text(label,
-          style: const TextStyle(
-              fontSize: 12, color: AppColors.mutedForeground)),
-      subtitle: Row(
-        children: [
-          Expanded(
-            child: Text(value,
-                style: const TextStyle(
-                    fontSize: 14, color: AppColors.foreground)),
+  Widget _sectionHeader(String title) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 4, bottom: 8),
+      child: Text(
+        title.toUpperCase(),
+        style: GoogleFonts.montserrat(
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+          color: AppColors.mutedForeground,
+          letterSpacing: 1.2,
+        ),
+      ),
+    );
+  }
+
+  Widget _menuCard(List<Widget> children) {
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.card,
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.06),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
           ),
-          if (verified != null)
-            Icon(
-              verified ? Icons.verified : Icons.warning_amber,
-              size: 16,
-              color: verified ? AppColors.success : AppColors.warning,
+        ],
+      ),
+      child: Column(
+        children: children,
+      ),
+    );
+  }
+
+  Widget _menuTile({
+    required IconData icon,
+    required String label,
+    required Color iconColor,
+    String? subtitle,
+    Color? textColor,
+    Color? chevronColor,
+    VoidCallback? onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        decoration: const BoxDecoration(
+          border: Border(
+            bottom: BorderSide(color: AppColors.border, width: 0.5),
+          ),
+        ),
+        child: Row(
+          children: [
+            Icon(icon, size: 18, color: iconColor),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                label,
+                style: GoogleFonts.dmSans(
+                  fontSize: 14,
+                  color: textColor ?? AppColors.foreground,
+                ),
+              ),
             ),
+            if (subtitle != null)
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: Text(
+                  subtitle,
+                  style: GoogleFonts.dmSans(
+                    fontSize: 12,
+                    color: AppColors.mutedForeground,
+                  ),
+                ),
+              ),
+            Icon(
+              Icons.chevron_right,
+              size: 16,
+              color: chevronColor ?? AppColors.mutedForeground,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _walletMenuItem() {
+    final walletAsync = ref.watch(walletBalanceProvider);
+    final subtitle = walletAsync.whenOrNull(
+      data: (wallet) => 'ETB ${wallet.balance}',
+    );
+    return _menuTile(
+      icon: Icons.account_balance_wallet_outlined,
+      label: 'Wallet & Credits',
+      iconColor: _amber,
+      subtitle: subtitle ?? '--',
+      onTap: () => context.push('/account/credit-history'),
+    );
+  }
+
+  void _showDeleteConfirmation() {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete Account'),
+        content: const Text(
+          'Are you sure you want to delete your account? This action cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () async {
+              Navigator.pop(ctx);
+              try {
+                await ref.read(profileServiceProvider).deleteAccount();
+                await ref.read(authProvider.notifier).logout();
+                if (mounted) context.go('/login');
+              } on ApiRequestException catch (e) {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(e.userMessage)),
+                  );
+                }
+              }
+            },
+            style: TextButton.styleFrom(foregroundColor: AppColors.destructive),
+            child: const Text('Delete'),
+          ),
         ],
       ),
     );
@@ -196,11 +489,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Edit Profile',
-                style: TextStyle(
-                    fontFamily: 'Sora',
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700)),
+            Text('Edit Profile',
+                style: GoogleFonts.montserrat(
+                    fontSize: 18, fontWeight: FontWeight.w700)),
             const SizedBox(height: 20),
             TextField(
                 controller: nameCtrl,
@@ -268,11 +559,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Change Password',
-                style: TextStyle(
-                    fontFamily: 'Sora',
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700)),
+            Text('Change Password',
+                style: GoogleFonts.montserrat(
+                    fontSize: 18, fontWeight: FontWeight.w700)),
             const SizedBox(height: 20),
             TextField(
                 controller: currentCtrl,

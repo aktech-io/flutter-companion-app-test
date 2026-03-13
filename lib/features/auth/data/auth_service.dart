@@ -56,6 +56,35 @@ class AuthService {
     return result;
   }
 
+  Future<void> register({
+    required String fullName,
+    required String email,
+    required String phone,
+    required String eaEmployeeId,
+    required String password,
+  }) async {
+    await _client.request<dynamic>(
+      '/auth/register',
+      method: 'POST',
+      auth: false,
+      data: {
+        'full_name': fullName,
+        'email': email,
+        'phone': phone,
+        'ea_employee_id': eaEmployeeId,
+        'password': password,
+      },
+    );
+  }
+
+  Future<void> verifyPhone(String code) async {
+    await _client.request<dynamic>(
+      '/auth/verify-phone',
+      method: 'POST',
+      data: {'code': code},
+    );
+  }
+
   /// Verify TOTP and store tokens
   Future<AuthResponse> verifyTotpAndStore(
       String tempToken, String code) async {
