@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../features/auth/presentation/providers/auth_provider.dart';
 import '../../features/auth/presentation/screens/login_screen.dart';
+import '../../features/splash/presentation/screens/splash_screen.dart';
 import '../../features/dashboard/presentation/screens/dashboard_screen.dart';
 import '../../features/calendar/presentation/screens/calendar_screen.dart';
 import '../../features/bookings/presentation/screens/bookings_screen.dart';
@@ -24,18 +25,24 @@ final routerProvider = Provider<GoRouter>((ref) {
 
   return GoRouter(
     navigatorKey: _rootNavigatorKey,
-    initialLocation: '/dashboard',
+    initialLocation: '/splash',
     redirect: (context, state) {
       final isAuth = authState.isAuthenticated;
       final isLoading = authState.isLoading;
+      final isSplash = state.matchedLocation == '/splash';
       final isLoginRoute = state.matchedLocation == '/login';
 
+      if (isSplash) return null; // always allow splash
       if (isLoading) return null;
       if (!isAuth && !isLoginRoute) return '/login';
       if (isAuth && isLoginRoute) return '/dashboard';
       return null;
     },
     routes: [
+      GoRoute(
+        path: '/splash',
+        builder: (context, state) => const SplashScreen(),
+      ),
       GoRoute(
         path: '/login',
         builder: (context, state) => const LoginScreen(),
