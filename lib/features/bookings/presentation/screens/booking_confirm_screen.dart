@@ -5,7 +5,9 @@ import 'package:intl/intl.dart';
 
 import '../../../../core/network/api_response.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../credits/presentation/providers/credits_provider.dart';
+import '../../../payments/data/chapa_payment_service.dart';
 import '../../../pricing/data/pricing_service.dart';
 import '../../../pricing/domain/models/pricing_models.dart';
 import '../../data/bookings_service.dart';
@@ -14,7 +16,7 @@ const _kNavy = Color(0xFF1B3A5C);
 const _kAmber = Color(0xFFE8A020);
 const _kGreen = Color(0xFF16A34A);
 
-enum _PaymentMethod { credits, telebirr }
+enum _PaymentMethod { credits, chapa }
 
 class BookingConfirmScreen extends ConsumerStatefulWidget {
   const BookingConfirmScreen({super.key});
@@ -30,7 +32,7 @@ class _BookingConfirmScreenState extends ConsumerState<BookingConfirmScreen> {
   PriceResult? _price;
   bool _priceLoading = true;
   String? _priceError;
-  _PaymentMethod _paymentMethod = _PaymentMethod.telebirr;
+  _PaymentMethod _paymentMethod = _PaymentMethod.chapa;
 
   // Booking params from GoRouter extra
   late String _courtId;
@@ -132,10 +134,45 @@ class _BookingConfirmScreenState extends ConsumerState<BookingConfirmScreen> {
             'bookingRef': result.booking.bookingRef,
           });
         } else {
-          context.go('/booking/processing', extra: {
-            'bookingId': result.booking.id,
-            'paymentRef': result.paymentRef ?? '',
-          });
+          // Launch Chapa SDK inline checkout
+          final user = ref.read(authProvider).user;
+          final nameParts = (user?.fullName ?? 'ALPA User').split(' ');
+          final firstName = nameParts.first;
+          final lastName = nameParts.length > 1
+              ? nameParts.sublist(1).join(' ')
+              : firstName;
+          final bookingId = result.booking.id;
+
+          if (!mounted) return;
+          ChapaPaymentService.pay(
+            context: context,
+            amount: _price?.finalAmount ?? '0',
+            email: user?.email ?? 'user@alpa.tennis',
+            phone: user?.phone ?? '',
+            firstName: firstName,
+            lastName: lastName,
+            txRef: result.paymentRef ?? 'tx-$bookingId',
+            onFinished: (status, txRef, message) {
+              if (!mounted) return;
+              if (status == 'success' || status == 'successful') {
+                context.go('/booking/success', extra: {
+                  'bookingId': bookingId,
+                });
+              } else {
+                setState(() => _isSubmitting = false);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      status == 'cancelled'
+                          ? 'Payment cancelled. Your slot is held for 5 minutes.'
+                          : 'Payment failed: $message',
+                    ),
+                    backgroundColor: AppColors.destructive,
+                  ),
+                );
+              }
+            },
+          );
         }
       }
     } on ApiRequestException catch (e) {
@@ -414,13 +451,13 @@ class _BookingConfirmScreenState extends ConsumerState<BookingConfirmScreen> {
                       ),
                       const SizedBox(height: 8),
 
-                      // Telebirr option
+                      // Chapa option (Telebirr, CBEBirr, M-Pesa, E-birr)
                       _paymentOption(
-                        method: _PaymentMethod.telebirr,
-                        icon: Icons.phone_android,
+                        method: _PaymentMethod.chapa,
+                        icon: Icons.payment,
                         iconColor: AppColors.telebirr,
-                        title: 'Pay with Telebirr / Chapa',
-                        subtitle: 'USSD push for authorization',
+                        title: 'Pay with Chapa',
+                        subtitle: 'Telebirr, CBEBirr, M-Pesa & more',
                         enabled: true,
                       ),
                     ],
@@ -520,7 +557,7 @@ class _BookingConfirmScreenState extends ConsumerState<BookingConfirmScreen> {
                   Text(
                     _paymentMethod == _PaymentMethod.credits
                         ? 'Instant confirmation with credits'
-                        : 'Secured by Telebirr / Chapa',
+                        : 'Secured by Chapa',
                     style: const TextStyle(
                         fontSize: 11, color: AppColors.mutedForeground),
                   ),

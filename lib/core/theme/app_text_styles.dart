@@ -1,17 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'app_colors.dart';
 
 class AppTextStyles {
   AppTextStyles._();
 
-  // Display font (Sora) - headings
-  static const _displayFamily = 'Sora';
-  // Body font (Inter) - body text
-  static const _bodyFamily = 'Inter';
-  // Mono font (JetBrains Mono) - code
-  static const _monoFamily = 'JetBrains Mono';
+  // Display font (Montserrat) - headings
+  static String get _displayFamily => GoogleFonts.montserrat().fontFamily!;
+  // Body font (DM Sans) - body text
+  static String get _bodyFamily => GoogleFonts.dmSans().fontFamily!;
+  // Mono font (JetBrains Mono) - codes/IDs
+  static String get _monoFamily => GoogleFonts.jetBrainsMono().fontFamily!;
 
-  static const displayLarge = TextStyle(
+  static TextStyle get displayLarge => TextStyle(
     fontFamily: _displayFamily,
     fontSize: 28,
     fontWeight: FontWeight.w700,
@@ -19,7 +20,7 @@ class AppTextStyles {
     color: AppColors.foreground,
   );
 
-  static const displayMedium = TextStyle(
+  static TextStyle get displayMedium => TextStyle(
     fontFamily: _displayFamily,
     fontSize: 26,
     fontWeight: FontWeight.w700,
@@ -27,7 +28,7 @@ class AppTextStyles {
     color: AppColors.foreground,
   );
 
-  static const displaySmall = TextStyle(
+  static TextStyle get displaySmall => TextStyle(
     fontFamily: _displayFamily,
     fontSize: 20,
     fontWeight: FontWeight.w700,
@@ -35,7 +36,7 @@ class AppTextStyles {
     color: AppColors.foreground,
   );
 
-  static const headlineMedium = TextStyle(
+  static TextStyle get headlineMedium => TextStyle(
     fontFamily: _displayFamily,
     fontSize: 15,
     fontWeight: FontWeight.w600,
@@ -43,7 +44,7 @@ class AppTextStyles {
     color: AppColors.foreground,
   );
 
-  static const bodyLarge = TextStyle(
+  static TextStyle get bodyLarge => TextStyle(
     fontFamily: _bodyFamily,
     fontSize: 14,
     fontWeight: FontWeight.w400,
@@ -51,7 +52,7 @@ class AppTextStyles {
     color: AppColors.cardForeground,
   );
 
-  static const bodyMedium = TextStyle(
+  static TextStyle get bodyMedium => TextStyle(
     fontFamily: _bodyFamily,
     fontSize: 13,
     fontWeight: FontWeight.w400,
@@ -59,7 +60,7 @@ class AppTextStyles {
     color: AppColors.cardForeground,
   );
 
-  static const bodySmall = TextStyle(
+  static TextStyle get bodySmall => TextStyle(
     fontFamily: _bodyFamily,
     fontSize: 12,
     fontWeight: FontWeight.w400,
@@ -67,21 +68,21 @@ class AppTextStyles {
     color: AppColors.mutedForeground,
   );
 
-  static const labelLarge = TextStyle(
+  static TextStyle get labelLarge => TextStyle(
     fontFamily: _bodyFamily,
     fontSize: 14,
     fontWeight: FontWeight.w600,
     color: AppColors.foreground,
   );
 
-  static const labelSmall = TextStyle(
+  static TextStyle get labelSmall => TextStyle(
     fontFamily: _bodyFamily,
     fontSize: 11,
     fontWeight: FontWeight.w500,
     color: AppColors.mutedForeground,
   );
 
-  static const mono = TextStyle(
+  static TextStyle get mono => TextStyle(
     fontFamily: _monoFamily,
     fontSize: 13,
     fontWeight: FontWeight.w400,

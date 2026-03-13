@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'app_colors.dart';
 
 class AppTheme {
@@ -7,7 +8,7 @@ class AppTheme {
   static ThemeData get light => ThemeData(
         useMaterial3: true,
         brightness: Brightness.light,
-        fontFamily: 'Inter',
+        fontFamily: GoogleFonts.dmSans().fontFamily,
         colorScheme: const ColorScheme.light(
           primary: AppColors.primary,
           onPrimary: AppColors.primaryForeground,
@@ -19,14 +20,14 @@ class AppTheme {
           onError: AppColors.destructiveForeground,
         ),
         scaffoldBackgroundColor: AppColors.background,
-        appBarTheme: const AppBarTheme(
+        appBarTheme: AppBarTheme(
           backgroundColor: AppColors.card,
           foregroundColor: AppColors.foreground,
           elevation: 0,
           scrolledUnderElevation: 1,
           centerTitle: false,
           titleTextStyle: TextStyle(
-            fontFamily: 'Sora',
+            fontFamily: GoogleFonts.montserrat().fontFamily,
             fontSize: 18,
             fontWeight: FontWeight.w700,
             color: AppColors.foreground,
@@ -74,8 +75,8 @@ class AppTheme {
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(10),
             ),
-            textStyle: const TextStyle(
-              fontFamily: 'Inter',
+            textStyle: TextStyle(
+              fontFamily: GoogleFonts.dmSans().fontFamily,
               fontSize: 14,
               fontWeight: FontWeight.w600,
             ),
@@ -90,14 +91,14 @@ class AppTheme {
             ),
           ),
         ),
-        bottomNavigationBarTheme: const BottomNavigationBarThemeData(
-          backgroundColor: AppColors.card,
+        bottomNavigationBarTheme: BottomNavigationBarThemeData(
+          backgroundColor: const Color(0xFF1B3A5C),
           selectedItemColor: AppColors.primary,
-          unselectedItemColor: AppColors.mutedForeground,
+          unselectedItemColor: Colors.white.withValues(alpha: 0.6),
           type: BottomNavigationBarType.fixed,
           elevation: 8,
-          selectedLabelStyle: TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
-          unselectedLabelStyle: TextStyle(fontSize: 11),
+          selectedLabelStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+          unselectedLabelStyle: const TextStyle(fontSize: 11),
         ),
         chipTheme: ChipThemeData(
           backgroundColor: AppColors.accent,
