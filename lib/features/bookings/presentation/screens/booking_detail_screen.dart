@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/widgets/tier_badge.dart';
 import '../../domain/models/booking_models.dart';
 import '../../presentation/providers/bookings_provider.dart';
 import '../../../credits/presentation/providers/credits_provider.dart';
@@ -447,6 +448,80 @@ class _BookingDetailBodyState extends ConsumerState<_BookingDetailBody> {
                       _detailRow('Guests', booking.guestNames.join(', ')),
                   ],
                 ),
+                // Players card (V2)
+                if (booking.players.isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  _detailCard(
+                    title: 'Players',
+                    icon: Icons.people,
+                    children: booking.players.map((p) {
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Row(
+                                children: [
+                                  Text(
+                                    p.displayName,
+                                    style: GoogleFonts.plusJakartaSans(
+                                      fontSize: 13,
+                                      fontWeight: p.isBooker ? FontWeight.w700 : FontWeight.w500,
+                                      color: AppColors.foreground,
+                                    ),
+                                  ),
+                                  if (p.isBooker) ...[
+                                    const SizedBox(width: 6),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                                      decoration: BoxDecoration(
+                                        color: _amber.withValues(alpha: 0.15),
+                                        borderRadius: BorderRadius.circular(10),
+                                      ),
+                                      child: const Text('Booker',
+                                          style: TextStyle(fontSize: 9, fontWeight: FontWeight.w600, color: _amber)),
+                                    ),
+                                  ],
+                                  if (p.memberTier != null) ...[
+                                    const SizedBox(width: 6),
+                                    TierBadge(tier: p.memberTier!, fontSize: 9),
+                                  ],
+                                ],
+                              ),
+                            ),
+                            if (p.amountCharged != null)
+                              Text(
+                                '${p.amountCharged} ETB',
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: _amber,
+                                ),
+                              ),
+                          ],
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ] else if (booking.guestCount > 0) ...[
+                  // Fallback for V1 bookings
+                ],
+
+                // Coaching fee
+                if (booking.coachName != null) ...[
+                  const SizedBox(height: 16),
+                  _detailCard(
+                    title: 'Coaching',
+                    icon: Icons.sports,
+                    children: [
+                      _detailRow('Coach', booking.coachName!),
+                      if (booking.coachingFee != null)
+                        _detailRow('Coaching Fee', '${booking.coachingFee} ETB',
+                            valueColor: _amber, valueBold: true),
+                    ],
+                  ),
+                ],
+
                 const SizedBox(height: 16),
 
                 // Payment details card

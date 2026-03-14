@@ -3,7 +3,7 @@ class ApiEndpoints {
 
   static const baseUrl = String.fromEnvironment(
     'API_BASE_URL',
-    defaultValue: 'http://10.0.2.2:30010/api/v1',
+    defaultValue: 'http://10.0.2.2:3001/api/v1',
   );
 
   // Auth
@@ -116,7 +116,24 @@ class ApiEndpoints {
   static const myCredits = '/me/credits';
   static const myCreditTransactions = '/me/credits/transactions';
 
+  // Saved Players
+  static const myPlayers = '/me/players';
+  static String myPlayer(String id) => '/me/players/$id';
+  static const myPlayersLookup = '/me/players/lookup';
+  static String bookingPlayers(String bookingId) =>
+      '/bookings/$bookingId/players';
+
+  // Coaches
+  static const coaches = '/coaches';
+  static String coach(String id) => '/coaches/$id';
+  static String coachSchedule(String id) => '/coaches/$id/schedule';
+  static const coachSessionsPending = '/coach/sessions/pending';
+  static String coachSessionAccept(String bookingId) =>
+      '/coach/sessions/$bookingId/accept';
+  static String coachSessionDecline(String bookingId) =>
+      '/coach/sessions/$bookingId/decline';
+
   // WebSocket
-  static const wsBaseUrl = 'ws://10.0.2.2:30010';
+  static const wsBaseUrl = 'ws://10.0.2.2:3001';
   static const wsSlots = '/ws/slots';
 }

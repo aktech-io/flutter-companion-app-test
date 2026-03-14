@@ -1,3 +1,5 @@
+import '../../../players/domain/models/player_models.dart';
+
 enum BookingStatus { pendingPayment, confirmed, cancelled, completed, noShow }
 
 BookingStatus bookingStatusFromString(String s) {
@@ -63,6 +65,10 @@ class BookingResponse {
   final String rateType;
   final List<String> guestNames;
   final int guestCount;
+  final List<BookingPlayer> players;
+  final String? coachId;
+  final String? coachName;
+  final String? coachingFee;
   final PaymentStatus? paymentStatus;
   final String createdAt;
 
@@ -84,6 +90,10 @@ class BookingResponse {
     required this.rateType,
     required this.guestNames,
     required this.guestCount,
+    this.players = const [],
+    this.coachId,
+    this.coachName,
+    this.coachingFee,
     this.paymentStatus,
     required this.createdAt,
   });
@@ -110,6 +120,14 @@ class BookingResponse {
               .toList() ??
           [],
       guestCount: json['guest_count'] as int,
+      players: (json['players'] as List<dynamic>?)
+              ?.map(
+                  (e) => BookingPlayer.fromJson(e as Map<String, dynamic>))
+              .toList() ??
+          [],
+      coachId: json['coach_id'] as String?,
+      coachName: json['coach_name'] as String?,
+      coachingFee: json['coaching_fee'] as String?,
       paymentStatus: json['payment_status'] != null
           ? paymentStatusFromString(json['payment_status'] as String)
           : null,
@@ -145,6 +163,10 @@ class BookingDetailResponse extends BookingResponse {
     required super.rateType,
     required super.guestNames,
     required super.guestCount,
+    super.players,
+    super.coachId,
+    super.coachName,
+    super.coachingFee,
     super.paymentStatus,
     required super.createdAt,
     this.userFullName,
@@ -178,6 +200,14 @@ class BookingDetailResponse extends BookingResponse {
               .toList() ??
           [],
       guestCount: json['guest_count'] as int,
+      players: (json['players'] as List<dynamic>?)
+              ?.map(
+                  (e) => BookingPlayer.fromJson(e as Map<String, dynamic>))
+              .toList() ??
+          [],
+      coachId: json['coach_id'] as String?,
+      coachName: json['coach_name'] as String?,
+      coachingFee: json['coaching_fee'] as String?,
       paymentStatus: json['payment_status'] != null
           ? paymentStatusFromString(json['payment_status'] as String)
           : null,

@@ -14,6 +14,7 @@ class ProfileResponse {
   final String? profilePhotoUrl;
   final String? telebirrPhone;
   final bool totpEnabled;
+  final String? memberTier;
   final String? lastLoginAt;
   final String createdAt;
   final String updatedAt;
@@ -31,6 +32,7 @@ class ProfileResponse {
     this.profilePhotoUrl,
     this.telebirrPhone,
     required this.totpEnabled,
+    this.memberTier,
     this.lastLoginAt,
     required this.createdAt,
     required this.updatedAt,
@@ -50,6 +52,7 @@ class ProfileResponse {
       profilePhotoUrl: json['profile_photo_url'] as String?,
       telebirrPhone: json['telebirr_phone'] as String?,
       totpEnabled: json['totp_enabled'] as bool,
+      memberTier: json['member_tier'] as String?,
       lastLoginAt: json['last_login_at'] as String?,
       createdAt: json['created_at'] as String,
       updatedAt: json['updated_at'] as String,

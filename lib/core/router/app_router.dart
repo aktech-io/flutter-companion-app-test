@@ -19,6 +19,10 @@ import '../../features/notifications/presentation/screens/notification_inbox_scr
 import '../../features/notifications/presentation/screens/notification_settings_screen.dart';
 import '../../features/help/presentation/screens/help_faq_screen.dart';
 import '../../features/credits/presentation/screens/credit_history_screen.dart';
+import '../../features/players/presentation/screens/players_screen.dart';
+import '../../features/coaches/presentation/screens/coach_list_screen.dart';
+import '../../features/coaches/presentation/screens/coach_profile_screen.dart';
+import '../../features/coaches/presentation/screens/coach_sessions_screen.dart';
 import '../widgets/app_shell.dart';
 
 final _rootNavigatorKey = GlobalKey<NavigatorState>();
@@ -131,6 +135,24 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/help',
         builder: (context, state) => const HelpFAQScreen(),
+      ),
+      GoRoute(
+        path: '/account/players',
+        builder: (context, state) => const PlayersScreen(),
+      ),
+      GoRoute(
+        path: '/coaches',
+        builder: (context, state) => const CoachListScreen(),
+      ),
+      GoRoute(
+        path: '/coaches/:id',
+        builder: (context, state) => CoachProfileScreen(
+          coachId: state.pathParameters['id']!,
+        ),
+      ),
+      GoRoute(
+        path: '/coach/sessions',
+        builder: (context, state) => const CoachSessionsScreen(),
       ),
     ],
   );

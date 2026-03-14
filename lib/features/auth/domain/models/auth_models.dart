@@ -1,3 +1,33 @@
+enum MemberTier { pilot, nonPilotMember, walkingCustomer, coach }
+
+MemberTier memberTierFromString(String s) {
+  switch (s) {
+    case 'PILOT':
+      return MemberTier.pilot;
+    case 'NON_PILOT_MEMBER':
+      return MemberTier.nonPilotMember;
+    case 'WALKING_CUSTOMER':
+      return MemberTier.walkingCustomer;
+    case 'COACH':
+      return MemberTier.coach;
+    default:
+      return MemberTier.walkingCustomer;
+  }
+}
+
+String memberTierToString(MemberTier tier) {
+  switch (tier) {
+    case MemberTier.pilot:
+      return 'PILOT';
+    case MemberTier.nonPilotMember:
+      return 'NON_PILOT_MEMBER';
+    case MemberTier.walkingCustomer:
+      return 'WALKING_CUSTOMER';
+    case MemberTier.coach:
+      return 'COACH';
+  }
+}
+
 enum UserRole { member, courtAdmin, financeOfficer, superAdmin }
 
 UserRole userRoleFromString(String s) {
@@ -56,6 +86,7 @@ class UserResponse {
   final String? profilePhotoUrl;
   final String? telebirrPhone;
   final bool totpEnabled;
+  final MemberTier? memberTier;
   final String createdAt;
 
   const UserResponse({
@@ -71,6 +102,7 @@ class UserResponse {
     this.profilePhotoUrl,
     this.telebirrPhone,
     required this.totpEnabled,
+    this.memberTier,
     required this.createdAt,
   });
 
@@ -88,6 +120,9 @@ class UserResponse {
       profilePhotoUrl: json['profile_photo_url'] as String?,
       telebirrPhone: json['telebirr_phone'] as String?,
       totpEnabled: json['totp_enabled'] as bool,
+      memberTier: json['member_tier'] != null
+          ? memberTierFromString(json['member_tier'] as String)
+          : null,
       createdAt: json['created_at'] as String,
     );
   }

@@ -5,6 +5,8 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/widgets/tier_badge.dart';
+import '../../../auth/domain/models/auth_models.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../bookings/domain/models/booking_models.dart';
 import '../../../bookings/presentation/providers/bookings_provider.dart';
@@ -96,6 +98,7 @@ class DashboardScreen extends ConsumerWidget {
                 greeting: greeting,
                 firstName: firstName,
                 initials: _initials(user?.fullName ?? 'P'),
+                memberTier: user?.memberTier,
                 onNotificationTap: () => context.push('/account/notifications'),
               ),
             ),
@@ -167,12 +170,14 @@ class _HeaderSection extends StatelessWidget {
   final String greeting;
   final String firstName;
   final String initials;
+  final MemberTier? memberTier;
   final VoidCallback onNotificationTap;
 
   const _HeaderSection({
     required this.greeting,
     required this.firstName,
     required this.initials,
+    this.memberTier,
     required this.onNotificationTap,
   });
 
@@ -227,6 +232,10 @@ class _HeaderSection extends StatelessWidget {
                         color: Colors.white,
                       ),
                     ),
+                    if (memberTier != null) ...[
+                      const SizedBox(height: 4),
+                      TierBadge(tier: memberTier!, fontSize: 10),
+                    ],
                   ],
                 ),
               ),

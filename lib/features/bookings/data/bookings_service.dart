@@ -12,6 +12,9 @@ class BookingsService {
     required String startTime,
     required int durationHours,
     List<String>? guestNames,
+    List<Map<String, dynamic>>? players,
+    String? coachId,
+    bool? isCoachingSession,
     String? telebirrPhone,
     bool useCredits = false,
   }) async {
@@ -25,6 +28,9 @@ class BookingsService {
         'duration_hours': durationHours,
         if (guestNames != null && guestNames.isNotEmpty)
           'guest_names': guestNames,
+        if (players != null && players.isNotEmpty) 'players': players,
+        if (coachId != null) 'coach_id': coachId,
+        if (isCoachingSession == true) 'is_coaching_session': true,
         if (useCredits) 'use_credits': true,
         if (!useCredits && telebirrPhone != null && telebirrPhone.isNotEmpty)
           'telebirr_phone': telebirrPhone,

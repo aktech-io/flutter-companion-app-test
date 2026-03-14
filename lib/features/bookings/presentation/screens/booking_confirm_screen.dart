@@ -5,12 +5,16 @@ import 'package:intl/intl.dart';
 
 import '../../../../core/network/api_response.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../auth/domain/models/auth_models.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../coaches/domain/models/coach_models.dart';
+import '../../../coaches/presentation/providers/coaches_provider.dart';
 import '../../../credits/presentation/providers/credits_provider.dart';
 import '../../../payments/data/chapa_payment_service.dart';
 import '../../../pricing/data/pricing_service.dart';
 import '../../../pricing/domain/models/pricing_models.dart';
 import '../../data/bookings_service.dart';
+import '../widgets/player_selector.dart';
 
 const _kNavy = Color(0xFF1B3A5C);
 const _kAmber = Color(0xFFE8A020);
@@ -33,6 +37,8 @@ class _BookingConfirmScreenState extends ConsumerState<BookingConfirmScreen> {
   bool _priceLoading = true;
   String? _priceError;
   _PaymentMethod _paymentMethod = _PaymentMethod.chapa;
+  List<SelectedPlayer> _selectedPlayers = [];
+  Coach? _selectedCoach;
 
   // Booking params from GoRouter extra
   late String _courtId;
@@ -40,6 +46,8 @@ class _BookingConfirmScreenState extends ConsumerState<BookingConfirmScreen> {
   late String _date;
   late String _startTime;
   late int _duration;
+  String? _coachId;
+  String? _coachName;
 
   @override
   void didChangeDependencies() {
@@ -51,6 +59,8 @@ class _BookingConfirmScreenState extends ConsumerState<BookingConfirmScreen> {
       _date = extra['date'] as String? ?? '';
       _startTime = extra['startTime'] as String? ?? '';
       _duration = extra['duration'] as int? ?? 1;
+      _coachId = extra['coachId'] as String?;
+      _coachName = extra['coachName'] as String?;
       _fetchPrice();
     }
   }
@@ -123,11 +133,16 @@ class _BookingConfirmScreenState extends ConsumerState<BookingConfirmScreen> {
         date: _date,
         startTime: _startTime,
         durationHours: _duration,
+        players: _selectedPlayers.isNotEmpty
+            ? _selectedPlayers.map((p) => p.toJson()).toList()
+            : null,
+        coachId: _selectedCoach?.id ?? _coachId,
+        isCoachingSession: _selectedCoach != null || _coachId != null,
         useCredits: useCredits,
       );
       if (mounted) {
-        if (useCredits) {
-          // Credit payment is instant — go directly to success
+        if (_isFreeBooking || useCredits) {
+          // Free or credit payment — go directly to success
           ref.invalidate(walletBalanceProvider);
           context.go('/booking/success', extra: {
             'bookingId': result.booking.id,
@@ -154,7 +169,9 @@ class _BookingConfirmScreenState extends ConsumerState<BookingConfirmScreen> {
             txRef: result.paymentRef ?? 'tx-$bookingId',
             onFinished: (status, txRef, message) {
               if (!mounted) return;
-              if (status == 'success' || status == 'successful') {
+              // Pop the Chapa SDK screen first
+              Navigator.of(context).popUntil((route) => route.isFirst);
+              if (status == 'paymentSuccessful' || status == 'success') {
                 context.go('/booking/success', extra: {
                   'bookingId': bookingId,
                 });
@@ -163,7 +180,7 @@ class _BookingConfirmScreenState extends ConsumerState<BookingConfirmScreen> {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
                     content: Text(
-                      status == 'cancelled'
+                      status == 'paymentCancelled' || status == 'cancelled'
                           ? 'Payment cancelled. Your slot is held for 5 minutes.'
                           : 'Payment failed: $message',
                     ),
@@ -262,9 +279,18 @@ class _BookingConfirmScreenState extends ConsumerState<BookingConfirmScreen> {
     );
   }
 
+  bool get _isFreeBooking {
+    final allPilot = _selectedPlayers.isNotEmpty &&
+        _selectedPlayers.every((p) => p.memberTier == MemberTier.pilot);
+    if (allPilot) return true;
+    final amount = double.tryParse(_price?.finalAmount ?? '0') ?? 0;
+    return amount <= 0;
+  }
+
   Widget _buildContent() {
     final price = _price!;
     final walletAsync = ref.watch(walletBalanceProvider);
+    final coachesAsync = ref.watch(coachesListProvider);
 
     return Column(
       children: [
@@ -340,6 +366,131 @@ class _BookingConfirmScreenState extends ConsumerState<BookingConfirmScreen> {
 
                 const SizedBox(height: 16),
 
+                // ── Player Selector ──────────────────────
+                PlayerSelector(
+                  onChanged: (players) =>
+                      setState(() => _selectedPlayers = players),
+                ),
+
+                const SizedBox(height: 16),
+
+                // ── Coach Picker (optional) ──────────────
+                Container(
+                  width: double.infinity,
+                  decoration: BoxDecoration(
+                    color: AppColors.card,
+                    borderRadius: BorderRadius.circular(12),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.05),
+                        blurRadius: 8,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Icon(Icons.sports, size: 18, color: _kNavy),
+                          const SizedBox(width: 8),
+                          const Text(
+                            'Add Coach (Optional)',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: _kNavy,
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (_coachName != null) ...[
+                        const SizedBox(height: 10),
+                        Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: _kGreen.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.check_circle, size: 16, color: _kGreen),
+                              const SizedBox(width: 8),
+                              Text(_coachName!, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                              const Spacer(),
+                              GestureDetector(
+                                onTap: () => setState(() {
+                                  _coachId = null;
+                                  _coachName = null;
+                                  _selectedCoach = null;
+                                }),
+                                child: const Icon(Icons.close, size: 16, color: AppColors.mutedForeground),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ] else if (_selectedCoach != null) ...[
+                        const SizedBox(height: 10),
+                        Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: _kGreen.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.check_circle, size: 16, color: _kGreen),
+                              const SizedBox(width: 8),
+                              Text(_selectedCoach!.fullName, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                              if (_selectedCoach!.coachingFeePerHour != null) ...[
+                                const SizedBox(width: 8),
+                                Text('${_selectedCoach!.coachingFeePerHour} ETB/hr', style: const TextStyle(fontSize: 11, color: _kAmber)),
+                              ],
+                              const Spacer(),
+                              GestureDetector(
+                                onTap: () => setState(() => _selectedCoach = null),
+                                child: const Icon(Icons.close, size: 16, color: AppColors.mutedForeground),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ] else ...[
+                        const SizedBox(height: 10),
+                        coachesAsync.when(
+                          loading: () => const SizedBox.shrink(),
+                          error: (_, __) => const SizedBox.shrink(),
+                          data: (coaches) {
+                            final available = coaches.where((c) => c.availableForBooking).toList();
+                            if (available.isEmpty) {
+                              return const Text('No coaches available',
+                                  style: TextStyle(fontSize: 12, color: AppColors.mutedForeground));
+                            }
+                            return Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: available.take(4).map((c) => GestureDetector(
+                                    onTap: () => setState(() => _selectedCoach = c),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                      decoration: BoxDecoration(
+                                        border: Border.all(color: AppColors.border),
+                                        borderRadius: BorderRadius.circular(10),
+                                      ),
+                                      child: Text(c.fullName, style: const TextStyle(fontSize: 13)),
+                                    ),
+                                  )).toList(),
+                            );
+                          },
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+
+                const SizedBox(height: 16),
+
                 // ── Price Breakdown ────────────────────────
                 Container(
                   width: double.infinity,
@@ -399,7 +550,7 @@ class _BookingConfirmScreenState extends ConsumerState<BookingConfirmScreen> {
                 const SizedBox(height: 16),
 
                 // ── Payment Method Picker ──────────────────
-                Container(
+                if (!_isFreeBooking) Container(
                   width: double.infinity,
                   decoration: BoxDecoration(
                     color: AppColors.card,
@@ -540,7 +691,9 @@ class _BookingConfirmScreenState extends ConsumerState<BookingConfirmScreen> {
                           ),
                         )
                       : Text(
-                          'Confirm & Pay ${_price?.finalAmount ?? ''} ETB',
+                          _isFreeBooking
+                              ? 'Confirm Booking (Free)'
+                              : 'Confirm & Pay ${_price?.finalAmount ?? ''} ETB',
                           style: const TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.w700,

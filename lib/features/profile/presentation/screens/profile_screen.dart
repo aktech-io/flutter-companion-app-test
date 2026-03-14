@@ -7,6 +7,8 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/network/api_response.dart';
 import '../../../../core/widgets/loading_indicator.dart';
 import '../../../../core/widgets/error_view.dart';
+import '../../../../core/widgets/tier_badge.dart';
+import '../../../auth/domain/models/auth_models.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../credits/presentation/providers/credits_provider.dart';
 import '../../data/profile_service.dart';
@@ -121,21 +123,27 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     ),
                   ),
                   const SizedBox(height: 4),
-                  // Badge
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.flight, size: 12, color: AppColors.mutedForeground),
-                      const SizedBox(width: 4),
-                      Text(
-                        'ALPA Full Member',
-                        style: GoogleFonts.dmSans(
-                          fontSize: 13,
-                          color: AppColors.mutedForeground,
+                  // Tier badge
+                  if (profile.memberTier != null)
+                    TierBadge(
+                      tier: memberTierFromString(profile.memberTier!),
+                      fontSize: 12,
+                    )
+                  else
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.flight, size: 12, color: AppColors.mutedForeground),
+                        const SizedBox(width: 4),
+                        Text(
+                          'ALPA Member',
+                          style: GoogleFonts.dmSans(
+                            fontSize: 13,
+                            color: AppColors.mutedForeground,
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
+                      ],
+                    ),
                 ],
               ),
             ),
@@ -183,6 +191,19 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     iconColor: AppColors.telebirr,
                     subtitle: profile.telebirrPhone ?? 'Not linked',
                   ),
+                  _menuTile(
+                    icon: Icons.people_outline,
+                    label: 'My Players',
+                    iconColor: AppColors.secondary,
+                    onTap: () => context.push('/account/players'),
+                  ),
+                  if (profile.memberTier == 'COACH')
+                    _menuTile(
+                      icon: Icons.sports,
+                      label: 'My Sessions',
+                      iconColor: const Color(0xFF16A34A),
+                      onTap: () => context.push('/coach/sessions'),
+                    ),
                 ]),
 
                 const SizedBox(height: 16),
