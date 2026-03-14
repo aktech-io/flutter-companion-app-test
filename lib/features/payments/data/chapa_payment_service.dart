@@ -40,7 +40,7 @@ class ChapaPaymentService {
       txRef: txRef,
       title: 'ALPA Tennis Court Booking',
       desc: 'Court booking payment',
-      namedRouteFallBack: '/booking/confirm',
+      namedRouteFallBack: '',
       nativeCheckout: true,
       onPaymentFinished: (status, ref, message) {
         onFinished(status, ref, message);

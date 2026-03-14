@@ -236,7 +236,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 // Payment section
                 _sectionHeader('Payment'),
                 _menuCard([
-                  _walletMenuItem(),
+                  _creditsMenuItem(),
                   _menuTile(
                     icon: Icons.receipt_long_outlined,
                     label: 'Payment History',
@@ -438,14 +438,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     );
   }
 
-  Widget _walletMenuItem() {
-    final walletAsync = ref.watch(walletBalanceProvider);
-    final subtitle = walletAsync.whenOrNull(
-      data: (wallet) => 'ETB ${wallet.balance}',
+  Widget _creditsMenuItem() {
+    final creditAsync = ref.watch(creditBalanceProvider);
+    final subtitle = creditAsync.whenOrNull(
+      data: (credits) => 'ETB ${credits.creditBalance}',
     );
     return _menuTile(
-      icon: Icons.account_balance_wallet_outlined,
-      label: 'Wallet & Credits',
+      icon: Icons.monetization_on_outlined,
+      label: 'Booking Credits',
       iconColor: _amber,
       subtitle: subtitle ?? '--',
       onTap: () => context.push('/account/credit-history'),

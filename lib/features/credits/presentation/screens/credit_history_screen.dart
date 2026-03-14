@@ -17,7 +17,7 @@ class CreditHistoryScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final walletAsync = ref.watch(walletBalanceProvider);
+    final walletAsync = ref.watch(creditBalanceProvider);
     final txAsync = ref.watch(creditTransactionsProvider);
 
     return Scaffold(
@@ -41,17 +41,17 @@ class CreditHistoryScreen extends ConsumerWidget {
       body: RefreshIndicator(
         color: _amber,
         onRefresh: () async {
-          ref.invalidate(walletBalanceProvider);
+          ref.invalidate(creditBalanceProvider);
           ref.invalidate(creditTransactionsProvider);
         },
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            // Wallet summary card
+            // Credit balance summary card
             walletAsync.when(
               loading: () => _balanceCardLoading(),
               error: (e, _) => _balanceCardError(e.toString()),
-              data: (wallet) => _balanceCard(wallet),
+              data: (credits) => _balanceCard(credits),
             ),
             const SizedBox(height: 20),
 
@@ -119,7 +119,7 @@ class CreditHistoryScreen extends ConsumerWidget {
     );
   }
 
-  Widget _balanceCard(WalletResponse wallet) {
+  Widget _balanceCard(CreditBalanceResponse credits) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(20),
@@ -136,11 +136,11 @@ class CreditHistoryScreen extends ConsumerWidget {
         children: [
           Row(
             children: [
-              const Icon(Icons.account_balance_wallet,
+              const Icon(Icons.monetization_on,
                   color: _amber, size: 20),
               const SizedBox(width: 8),
               Text(
-                'Wallet Balance',
+                'Booking Credits',
                 style: GoogleFonts.inter(
                   fontSize: 14,
                   color: Colors.white70,
@@ -150,7 +150,7 @@ class CreditHistoryScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 12),
           Text(
-            'ETB ${wallet.balance}',
+            'ETB ${credits.creditBalance}',
             style: GoogleFonts.sora(
               fontSize: 28,
               fontWeight: FontWeight.w700,
@@ -161,17 +161,17 @@ class CreditHistoryScreen extends ConsumerWidget {
           Row(
             children: [
               Expanded(
-                child: _walletStat(
+                child: _creditStat(
                   'Total Credited',
-                  'ETB ${wallet.totalCredited}',
+                  'ETB ${credits.totalCredited}',
                   _green,
                 ),
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: _walletStat(
+                child: _creditStat(
                   'Total Debited',
-                  'ETB ${wallet.totalDebited}',
+                  'ETB ${credits.totalDebited}',
                   _red,
                 ),
               ),
@@ -182,7 +182,7 @@ class CreditHistoryScreen extends ConsumerWidget {
     );
   }
 
-  Widget _walletStat(String label, String value, Color color) {
+  Widget _creditStat(String label, String value, Color color) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -226,7 +226,7 @@ class CreditHistoryScreen extends ConsumerWidget {
         borderRadius: BorderRadius.circular(16),
       ),
       child: Text(
-        'Could not load balance',
+        'Could not load credits',
         style: GoogleFonts.inter(fontSize: 14, color: Colors.white70),
       ),
     );

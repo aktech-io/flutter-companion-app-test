@@ -88,7 +88,7 @@ class DashboardScreen extends ConsumerWidget {
           ref.invalidate(_upcomingBookingProvider);
           ref.invalidate(_userStatsProvider);
           ref.invalidate(_publicAnnouncementsProvider);
-          ref.invalidate(walletBalanceProvider);
+          ref.invalidate(creditBalanceProvider);
         },
         child: CustomScrollView(
           slivers: [
@@ -109,8 +109,8 @@ class DashboardScreen extends ConsumerWidget {
                 delegate: SliverChildListDelegate([
                   const SizedBox(height: 4),
 
-                  // ── Wallet Balance ──
-                  _WalletBalanceCard(ref: ref),
+                  // ── Booking Credits ──
+                  _CreditBalanceCard(ref: ref),
 
                   const SizedBox(height: 12),
 
@@ -271,22 +271,22 @@ class _HeaderSection extends StatelessWidget {
 }
 
 // ---------------------------------------------------------------------------
-// Wallet Balance Card
+// Credit Balance Card
 // ---------------------------------------------------------------------------
 
-class _WalletBalanceCard extends StatelessWidget {
+class _CreditBalanceCard extends StatelessWidget {
   final WidgetRef ref;
 
-  const _WalletBalanceCard({required this.ref});
+  const _CreditBalanceCard({required this.ref});
 
   @override
   Widget build(BuildContext context) {
-    final walletAsync = ref.watch(walletBalanceProvider);
+    final creditAsync = ref.watch(creditBalanceProvider);
 
-    return walletAsync.when(
+    return creditAsync.when(
       loading: () => const SizedBox.shrink(),
       error: (_, __) => const SizedBox.shrink(),
-      data: (wallet) {
+      data: (credits) {
         return GestureDetector(
           onTap: () => context.push('/account/credit-history'),
           child: Container(
@@ -317,7 +317,7 @@ class _WalletBalanceCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: const Icon(
-                    Icons.account_balance_wallet,
+                    Icons.monetization_on,
                     color: _amber,
                     size: 22,
                   ),
@@ -328,7 +328,7 @@ class _WalletBalanceCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Wallet Balance',
+                        'Booking Credits',
                         style: GoogleFonts.inter(
                           fontSize: 12,
                           color: Colors.white60,
@@ -336,7 +336,7 @@ class _WalletBalanceCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        'ETB ${wallet.balance}',
+                        'ETB ${credits.creditBalance}',
                         style: GoogleFonts.sora(
                           fontSize: 20,
                           fontWeight: FontWeight.w700,
@@ -715,7 +715,7 @@ class _StatsRow extends StatelessWidget {
             label: 'Played',
           ),
           _StatItem(
-            icon: Icons.account_balance_wallet_outlined,
+            icon: Icons.monetization_on_outlined,
             value: _formatETB(stats.totalSpent),
             label: 'ETB Spent',
           ),

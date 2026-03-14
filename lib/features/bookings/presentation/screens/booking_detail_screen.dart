@@ -201,15 +201,15 @@ class _BookingDetailBodyState extends ConsumerState<_BookingDetailBody> {
       final hoursUntil = startDt.difference(DateTime.now()).inHours;
 
       if (hoursUntil >= 24) {
-        return 'You\'ll receive ETB ${amount.toStringAsFixed(2)} in wallet credits (100% refund).';
+        return 'You\'ll receive ETB ${amount.toStringAsFixed(2)} in booking credits (100% refund).';
       } else if (hoursUntil >= 6) {
         final refund = amount * 0.5;
-        return 'You\'ll receive ETB ${refund.toStringAsFixed(2)} in wallet credits (50% refund).';
+        return 'You\'ll receive ETB ${refund.toStringAsFixed(2)} in booking credits (50% refund).';
       } else {
         return 'No refund — cancellation is within 6 hours of start time.';
       }
     } catch (_) {
-      return 'Refund will be credited to your wallet if eligible.';
+      return 'Refund will be added to your booking credits if eligible.';
     }
   }
 
@@ -242,7 +242,7 @@ class _BookingDetailBodyState extends ConsumerState<_BookingDetailBody> {
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.account_balance_wallet,
+                  const Icon(Icons.monetization_on,
                       size: 16, color: _amber),
                   const SizedBox(width: 8),
                   Expanded(
@@ -288,7 +288,7 @@ class _BookingDetailBodyState extends ConsumerState<_BookingDetailBody> {
       await service.cancelBooking(widget.bookingId);
       if (mounted) {
         ref.invalidate(bookingDetailProvider(widget.bookingId));
-        ref.invalidate(walletBalanceProvider);
+        ref.invalidate(creditBalanceProvider);
 
         // Determine refund message
         final booking = widget.booking;
@@ -310,11 +310,11 @@ class _BookingDetailBodyState extends ConsumerState<_BookingDetailBody> {
           final hoursUntil = startDt.difference(DateTime.now()).inHours;
           if (hoursUntil >= 24) {
             msg =
-                'ETB ${amount.toStringAsFixed(2)} credited to your wallet';
+                'ETB ${amount.toStringAsFixed(2)} added to your booking credits';
           } else if (hoursUntil >= 6) {
             final refund = amount * 0.5;
             msg =
-                'ETB ${refund.toStringAsFixed(2)} credited to your wallet';
+                'ETB ${refund.toStringAsFixed(2)} added to your booking credits';
           }
         } catch (_) {}
 

@@ -1,22 +1,22 @@
-class WalletResponse {
+class CreditBalanceResponse {
   final String userId;
-  final String balance;
+  final String creditBalance;
   final String totalCredited;
   final String totalDebited;
   final String updatedAt;
 
-  const WalletResponse({
+  const CreditBalanceResponse({
     required this.userId,
-    required this.balance,
+    required this.creditBalance,
     required this.totalCredited,
     required this.totalDebited,
     required this.updatedAt,
   });
 
-  factory WalletResponse.fromJson(Map<String, dynamic> json) {
-    return WalletResponse(
+  factory CreditBalanceResponse.fromJson(Map<String, dynamic> json) {
+    return CreditBalanceResponse(
       userId: json['user_id'] as String,
-      balance: json['balance'] as String,
+      creditBalance: json['balance'] as String,
       totalCredited: json['total_credited'] as String,
       totalDebited: json['total_debited'] as String,
       updatedAt: json['updated_at'] as String,

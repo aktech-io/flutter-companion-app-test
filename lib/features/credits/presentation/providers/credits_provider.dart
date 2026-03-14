@@ -4,9 +4,9 @@ import '../../data/credits_service.dart';
 
 final creditsServiceProvider = Provider((ref) => CreditsService());
 
-final walletBalanceProvider = FutureProvider.autoDispose<WalletResponse>((ref) async {
+final creditBalanceProvider = FutureProvider.autoDispose<CreditBalanceResponse>((ref) async {
   final service = ref.read(creditsServiceProvider);
-  return service.getBalance();
+  return service.getCreditBalance();
 });
 
 final creditTransactionsProvider =

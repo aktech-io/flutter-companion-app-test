@@ -6,11 +6,11 @@ import 'credit_models.dart';
 class CreditsService {
   final _client = DioClient.instance;
 
-  Future<WalletResponse> getBalance() async {
+  Future<CreditBalanceResponse> getCreditBalance() async {
     return _client.request(
       ApiEndpoints.myCredits,
       fromJson: (data) =>
-          WalletResponse.fromJson(data as Map<String, dynamic>),
+          CreditBalanceResponse.fromJson(data as Map<String, dynamic>),
     );
   }
 

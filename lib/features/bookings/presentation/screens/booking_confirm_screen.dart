@@ -143,7 +143,7 @@ class _BookingConfirmScreenState extends ConsumerState<BookingConfirmScreen> {
       if (mounted) {
         if (_isFreeBooking || useCredits) {
           // Free or credit payment — go directly to success
-          ref.invalidate(walletBalanceProvider);
+          ref.invalidate(creditBalanceProvider);
           context.go('/booking/success', extra: {
             'bookingId': result.booking.id,
             'bookingRef': result.booking.bookingRef,
@@ -196,7 +196,7 @@ class _BookingConfirmScreenState extends ConsumerState<BookingConfirmScreen> {
       if (mounted) {
         setState(() => _isSubmitting = false);
         final msg = e.code == 'INSUFFICIENT_CREDITS'
-            ? 'Not enough credits in your wallet'
+            ? 'Insufficient booking credits'
             : 'Booking failed: ${e.userMessage}';
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -289,7 +289,7 @@ class _BookingConfirmScreenState extends ConsumerState<BookingConfirmScreen> {
 
   Widget _buildContent() {
     final price = _price!;
-    final walletAsync = ref.watch(walletBalanceProvider);
+    final creditAsync = ref.watch(creditBalanceProvider);
     final coachesAsync = ref.watch(coachesListProvider);
 
     return Column(
@@ -580,25 +580,25 @@ class _BookingConfirmScreenState extends ConsumerState<BookingConfirmScreen> {
                       // Credits option
                       _paymentOption(
                         method: _PaymentMethod.credits,
-                        icon: Icons.account_balance_wallet,
+                        icon: Icons.monetization_on,
                         iconColor: _kAmber,
-                        title: 'Pay with Credits',
-                        subtitle: walletAsync.when(
-                          loading: () => 'Loading balance...',
-                          error: (_, __) => 'Could not load balance',
-                          data: (wallet) => 'Balance: ETB ${wallet.balance}',
+                        title: 'Pay with Booking Credits',
+                        subtitle: creditAsync.when(
+                          loading: () => 'Loading credits...',
+                          error: (_, __) => 'Could not load credits',
+                          data: (credits) => 'Available: ETB ${credits.creditBalance}',
                         ),
-                        enabled: walletAsync.whenOrNull(
-                              data: (wallet) {
+                        enabled: creditAsync.whenOrNull(
+                              data: (credits) {
                                 final balance =
-                                    double.tryParse(wallet.balance) ?? 0;
+                                    double.tryParse(credits.creditBalance) ?? 0;
                                 final needed =
                                     double.tryParse(price.finalAmount) ?? 0;
                                 return balance >= needed;
                               },
                             ) ??
                             false,
-                        disabledReason: 'Insufficient balance',
+                        disabledReason: 'Insufficient credits',
                       ),
                       const SizedBox(height: 8),
 
